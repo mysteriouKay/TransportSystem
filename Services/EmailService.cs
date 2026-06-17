@@ -1,13 +1,13 @@
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using MimeKit;
+using System.Text.RegularExpressions;
 
 namespace TransportSystem.Services
 {
     public class EmailService
     {
         private readonly IConfiguration _config;
-
         public EmailService(IConfiguration config)
         {
             _config = config;
@@ -19,10 +19,21 @@ namespace TransportSystem.Services
             {
                 Console.WriteLine($"[EMAIL] Sending to {toEmail}");
                 var message = new MimeMessage();
-                message.From.Add(new MailboxAddress("Transport System", _config["Email:Username"]));
+                message.From.Add(new MailboxAddress("Mary @ School Transport System", _config["Email:Username"]));
                 message.To.Add(new MailboxAddress(toName, toEmail));
                 message.Subject = subject;
-                message.Body = new TextPart("html") { Text = body };
+
+                var plainText = Regex.Replace(body, "<.*?>", " ");
+                plainText = Regex.Replace(plainText, @"\s+", " ").Trim();
+
+                var builder = new BodyBuilder
+                {
+                    HtmlBody = body,
+                    TextBody = plainText
+                };
+                message.Body = builder.ToMessageBody();
+
+                message.Headers.Add("X-Priority", "3");
 
                 using var client = new SmtpClient();
                 await client.ConnectAsync(_config["Email:Host"], int.Parse(_config["Email:Port"]!), SecureSocketOptions.StartTls);
